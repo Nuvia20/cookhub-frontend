@@ -1,78 +1,153 @@
 import { useEffect, useState } from 'react';
-import { getProfile } from '../services/api';
-import '../styles/register.css';
+import { createRecipe, getProfile, getRecipes } from '../services/api';
+import '../styles/dashboard.css';
 import logo from '../assets/logo.jpeg';
 import { useNavigate } from 'react-router-dom';
+import UsuarioView from './UsuarioView';
+import AdminView from './AdminView';
+
+const normalizeRoles = (roles = []) => roles.map((role) => String(role).toLowerCase());
 
 function Dashboard() {
   const [user, setUser] = useState(null);
   const [roles, setRoles] = useState([]);
+  const [recipes, setRecipes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [savingRecipe, setSavingRecipe] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
     const fetchProfile = async () => {
-      const result = await getProfile();
-      if (result.success) {
-        setUser(result.usuario);
-        setRoles(result.roles);
+      setLoading(true);
+
+      const [profileResult, recipesResult] = await Promise.all([getProfile(), getRecipes()]);
+
+      if (profileResult.success) {
+        setUser(profileResult.usuario);
+        setRoles(normalizeRoles(profileResult.roles));
       } else {
-        setError(result.error);
+        setError(profileResult.error || 'No se pudo cargar el perfil');
       }
+
+      if (recipesResult.recipes) {
+        setRecipes(recipesResult.recipes);
+      }
+
+      setLoading(false);
     };
+
     fetchProfile();
   }, []);
 
-  const handleLogout = async () => {
-    await fetch('http://localhost:4000/auth/logout', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    });
-
-    // limpiar token y redirigir
+  const handleLogout = () => {
     localStorage.removeItem('token');
     navigate('/login');
   };
 
-  if (error) return <p>{error}</p>;
-  if (!user) return <p>Cargando perfil...</p>;
+  const handleCreateRecipe = async (recipeData) => {
+    setSavingRecipe(true);
+    setError('');
+
+    const result = await createRecipe(recipeData);
+
+    setSavingRecipe(false);
+
+    if (!result.recipe) {
+      setError(result.error || 'No se pudo guardar la receta');
+      return { success: false };
+    }
+
+    setRecipes((currentRecipes) => [result.recipe, ...currentRecipes]);
+    return { success: true };
+  };
+
+  if (loading && !user) return <p className="dashboard-loading">Cargando perfil...</p>;
+
+  const canSeeAdmin = roles.includes('admin');
+  const canSeeUser = roles.includes('usuario') || !roles.length;
 
   return (
-    <div className="register-container">
-      <div className="register-card">
-        <img src={logo} alt="Logo" className="logo" />
-        <h2>Bienvenido {user.nombre} 🎀</h2>
-        <p><strong>Email:</strong> {user.email}</p>
-
-        {roles.includes('Usuario') && (
-          <div>
-            <h3>Vista Usuario 🍩</h3>
-            <p>Puedes ver y comentar recetas.</p>
+    <div className="dashboard-page">
+      <div className="dashboard-shell">
+        <header className="dashboard-topbar">
+          <div className="brand-mark">
+            <img src={logo} alt="Cookhub" />
+            <div>
+              <span>Cookhub</span>
+              <strong>Panel de usuario</strong>
+            </div>
           </div>
-        )}
 
-        {roles.includes('Editor') && (
-          <div>
-            <h3>Vista Editor 🍪</h3>
-            <p>Puedes crear y modificar recetas.</p>
-          </div>
-        )}
+          <button className="ghost-button" onClick={handleLogout} type="button">
+            Cerrar sesión
+          </button>
+        </header>
 
-        {(roles.includes('Administrador') || roles.includes('admin')) && (
-          <div>
-            <h3>Vista Admin 🎂</h3>
-            <p>Acceso total al sistema.</p>
-          </div>
-        )}
+        {error ? <p className="dashboard-alert">{error}</p> : null}
 
-        {roles.includes('SuperAdmin') && (
-          <div>
-            <h3>Vista Super Admin 🍰</h3>
-            <p>Puedes asignar roles y gestionar todo el sistema.</p>
-          </div>
-        )}
+        {user ? (
+          <>
+            <section className="dashboard-hero">
+              <div className="hero-copy">
+                <p className="eyebrow">Recetas, perfil y control</p>
+                <h1>Bienvenido, {user.nombre}</h1>
+                <p className="hero-text">
+                  Un espacio suave y claro para crear recetas, revisar tu catálogo y editar tus datos personales.
+                </p>
 
-         <button className="button" onClick={handleLogout}>Cerrar sesión</button>
+                <div className="hero-actions">
+                  <a className="primary-button" href="#crear-receta">Crear receta</a>
+                  <a className="secondary-button" href="#mis-recetas">Ver recetas</a>
+                </div>
+
+                <div className="stats-grid">
+                  <article>
+                    <strong>{recipes.length}</strong>
+                    <span>Recetas</span>
+                  </article>
+                  <article>
+                    <strong>{roles.length || 1}</strong>
+                    <span>Roles</span>
+                  </article>
+                  <article>
+                    <strong>{canSeeAdmin ? 'Admin' : 'Usuario'}</strong>
+                    <span>Acceso</span>
+                  </article>
+                </div>
+              </div>
+
+              <div className="hero-visual">
+                <div className="hero-card hero-card-main">
+                  <span className="card-label">Tu perfil</span>
+                  <h3>{user.nombre}</h3>
+                  <p>{user.email}</p>
+                  <div className="profile-pills">
+                    {roles.map((role) => (
+                      <span key={role}>{role}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="hero-card hero-card-compact">
+                  <span className="card-label">Estado</span>
+                  <p>Listo para publicar nuevas recetas con imagen.</p>
+                </div>
+              </div>
+            </section>
+
+            {canSeeUser ? (
+              <UsuarioView
+                user={user}
+                recipes={recipes}
+                onCreateRecipe={handleCreateRecipe}
+                savingRecipe={savingRecipe}
+              />
+            ) : null}
+
+            {canSeeAdmin ? <AdminView user={user} /> : null}
+          </>
+        ) : null}
       </div>
     </div>
   );
