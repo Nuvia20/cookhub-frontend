@@ -1,167 +1,290 @@
-import { useState } from 'react';
+import { useEffect, useState } from "react";
+import { assetUrl, getRecipesByCategory, getUserRecipes, getUserProfile } from "../services/api";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Header from "../components/Header";
+import Footer from "../components/Footer";
+import styled from "styled-components";
+import { useUser } from "../context/UserContext";
 
-const emptyForm = {
-  title: '',
-  description: '',
-  ingredients: '',
-  steps: '',
-  prepTime: '',
-  image: '',
-  category: 'Postres',
-};
+const Container = styled.div`
+  background: linear-gradient(180deg, #fffaf7 0%, #fff5f7 100%);
+  font-family: "Quicksand", sans-serif;
+  color: #333;
+  min-height: 100vh;
+`;
 
-function UsuarioView({ user, recipes = [], onCreateRecipe, savingRecipe = false }) {
-  const [form, setForm] = useState(emptyForm);
+const HeroSection = styled.section`
+  width: 100%;
+  background: linear-gradient(rgba(255, 245, 247, 0.75), rgba(255, 245, 247, 0.75)),
+    url("/assets/hero-bakery.jpg") center/cover no-repeat;
+  padding: 6rem 2rem 4rem;
+  text-align: center;
+  color: #333;
+`;
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setForm((currentForm) => ({ ...currentForm, [name]: value }));
-  };
+const HeroContent = styled.div`
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 1rem;
+`;
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+const Title = styled.h1`
+  font-family: "Great Vibes", cursive;
+  font-size: clamp(2.6rem, 5vw, 4rem);
+  color: #d94f70;
+  margin-bottom: 1rem;
+  line-height: 1.1;
+`;
 
-    if (!onCreateRecipe) {
-      return;
-    }
+const Subtitle = styled.p`
+  font-size: 1.15rem;
+  color: #5a4a4f;
+  margin: 0 auto;
+  max-width: 620px;
+  line-height: 1.6;
+`;
 
-    const result = await onCreateRecipe(form);
+const RecipesSection = styled.section`
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 3rem 2rem 4rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
 
-    if (result?.success) {
-      setForm(emptyForm);
-    }
-  };
+  @media (max-width: 980px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+    padding: 2rem 1rem 3rem;
+  }
+`;
+
+const RecipeCard = styled.div`
+  background-color: #fff;
+  border: 1px solid #f5d9e3;
+  border-radius: 22px;
+  box-shadow: 0 10px 24px rgba(217, 79, 112, 0.08);
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  cursor: pointer;
+
+  &:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 14px 28px rgba(217, 79, 112, 0.18);
+  }
+`;
+
+const RecipeImageWrap = styled.div`
+  position: relative;
+  overflow: hidden;
+`;
+
+const RecipeImage = styled.img`
+  width: 100%;
+  height: 230px;
+  object-fit: cover;
+  display: block;
+  background: #fdf2f5;
+  transition: transform 0.35s ease;
+
+  ${RecipeCard}:hover & {
+    transform: scale(1.04);
+  }
+`;
+
+const ViewButton = styled.button`
+  position: absolute;
+  bottom: 1rem;
+  right: 1rem;
+  background: rgba(217, 79, 112, 0.92);
+  color: white;
+  border: none;
+  border-radius: 999px;
+  padding: 0.6rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 20px rgba(217, 79, 112, 0.2);
+  transition: transform 0.2s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+`;
+
+const RecipeInfo = styled.div`
+  padding: 1.2rem 1rem 1.4rem;
+  text-align: left;
+`;
+
+const RecipeTitle = styled.h3`
+  margin: 0 0 0.5rem;
+  color: #3b2d34;
+  font-size: 1.28rem;
+  line-height: 1.4;
+`;
+
+const RecipeMeta = styled.p`
+  margin: 0;
+  color: #d94f70;
+  font-weight: 700;
+  font-size: 0.96rem;
+`;
+
+const LogoutButton = styled.button`
+  background-color: #d94f70;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 16px;
+  margin: 2rem auto;
+  display: block;
+  transition:
+    background-color 0.3s ease,
+    transform 0.1s ease;
+
+  &:hover {
+    background-color: #c43e61;
+    transform: translateY(-2px);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+`;
+
+const UserAvatar = styled.img`
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0 auto 1rem auto;
+  display: block;
+  border: 4px solid #fff;
+  box-shadow: 0 4px 12px rgba(255, 182, 193, 0.4);
+`;
+
+function UsuarioView({ user }) {
+  const { usuario_id } = useParams();
+  const location = useLocation();
+  const { user: contextUser } = useUser();
+  const activeUser = user || contextUser;
+  const ownerId = Number(activeUser?.id || usuario_id || 0);
+
+  const [recipes, setRecipes] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const navigate = useNavigate();
+  const params = new URLSearchParams(location.search);
+  const categoryId = params.get("categoria");
+  const categoryName = params.get("categoria_nombre");
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!ownerId) return;
+
+      if (categoryId) {
+        const byCategory = await getRecipesByCategory(categoryId);
+        if (byCategory.success) {
+          const ownRecipes = byCategory.recetas.filter(
+            (receta) => Number(receta.usuario_id) === ownerId,
+          );
+          setRecipes(ownRecipes);
+        } else {
+          setRecipes([]);
+        }
+      } else {
+        const result = await getUserRecipes(ownerId);
+        if (result.success) setRecipes(result.recetas);
+      }
+
+      const profileResult = await getUserProfile(ownerId);
+      if (profileResult.success) setProfile(profileResult.perfil);
+    };
+    fetchData();
+  }, [ownerId, categoryId]);
 
   return (
-    <div className="dashboard-grid" id="usuario-view">
-      <section className="panel profile-panel" id="perfil">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Perfil</p>
-            <h2>Tu información</h2>
-          </div>
-          <span className="panel-badge">Activo</span>
-        </div>
+    <Container>
+      {/* 👇 Aquí pasamos el user al Header */}
+      <Header user={user} />
 
-        <div className="profile-summary">
-          <div className="avatar-circle">{user.nombre?.slice(0, 1)?.toUpperCase()}</div>
-          <div>
-            <strong>{user.nombre}</strong>
-            <p>{user.email}</p>
-            <p className="muted-copy">Aquí luego puedes editar nombre, foto y descripción.</p>
-          </div>
-        </div>
+      <HeroSection>
+        <HeroContent>
+          {profile?.foto_perfil ? (
+            <UserAvatar
+              src={assetUrl(profile.foto_perfil)}
+              alt={profile.nombre}
+            />
+          ) : (
+            <UserAvatar src="https://via.placeholder.com/120" alt="Avatar" />
+          )}
+          <Title>Recetario de {activeUser?.nombre || profile?.nombre || "Usuario"} 🍰</Title>
+          <Subtitle>
+            {categoryName
+              ? `Mostrando recetas de la categoría: ${categoryName}.`
+              : "Descubre tus recetas y comparte tu pasión por la cocina."}
+          </Subtitle>
+        </HeroContent>
+      </HeroSection>
 
-        <div className="profile-data-grid">
-          <article>
-            <span>Nombre</span>
-            <strong>{user.nombre}</strong>
-          </article>
-          <article>
-            <span>Email</span>
-            <strong>{user.email}</strong>
-          </article>
-        </div>
-      </section>
-
-      <section className="panel recipe-panel" id="crear-receta">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Crear receta</p>
-            <h2>Publica una nueva preparación</h2>
-          </div>
-          <span className="panel-badge soft">Nuevo</span>
-        </div>
-
-        <form className="recipe-form" onSubmit={handleSubmit}>
-          <div className="form-row">
-            <label>
-              Título
-              <input name="title" value={form.title} onChange={handleChange} className="dashboard-input" placeholder="Pastel de vainilla" />
-            </label>
-            <label>
-              Tiempo
-              <input name="prepTime" value={form.prepTime} onChange={handleChange} className="dashboard-input" placeholder="45 min" />
-            </label>
-          </div>
-
-          <div className="form-row">
-            <label>
-              Categoría
-              <input name="category" value={form.category} onChange={handleChange} className="dashboard-input" placeholder="Postres" />
-            </label>
-            <label>
-              Imagen URL
-              <input name="image" value={form.image} onChange={handleChange} className="dashboard-input" placeholder="https://..." />
-            </label>
-          </div>
-
-          <label>
-            Descripción
-            <textarea name="description" value={form.description} onChange={handleChange} className="dashboard-input dashboard-textarea" placeholder="Describe la receta en pocas líneas." />
-          </label>
-
-          <label>
-            Ingredientes
-            <textarea name="ingredients" value={form.ingredients} onChange={handleChange} className="dashboard-input dashboard-textarea" placeholder="Harina\nHuevos\nAzúcar" />
-          </label>
-
-          <label>
-            Pasos
-            <textarea name="steps" value={form.steps} onChange={handleChange} className="dashboard-input dashboard-textarea" placeholder="Mezclar\nHornear\nServir" />
-          </label>
-
-          <p className="field-hint">Escribe ingredientes y pasos en líneas separadas para que el backend los guarde después.</p>
-
-          <button className="primary-button full-width" type="submit" disabled={savingRecipe}>
-            {savingRecipe ? 'Guardando...' : 'Guardar receta'}
-          </button>
-        </form>
-      </section>
-
-      <section className="panel recipes-panel" id="mis-recetas">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">Recetas</p>
-            <h2>Tu colección reciente</h2>
-          </div>
-          <span className="panel-badge">{recipes.length}</span>
-        </div>
-
+      <RecipesSection>
         {recipes.length > 0 ? (
-          <div className="recipe-grid">
-            {recipes.map((recipe) => (
-              <article className="recipe-card" key={recipe.id}>
-                <div className="recipe-thumb">
-                  {recipe.image ? <img src={recipe.image} alt={recipe.title} /> : <div className="recipe-placeholder" />}
-                </div>
-
-                <div className="recipe-card-body">
-                  <div className="recipe-card-head">
-                    <span className="recipe-chip">{recipe.category || 'Receta'}</span>
-                    <span className="recipe-time">{recipe.prepTime || '0 min'}</span>
-                  </div>
-
-                  <h3>{recipe.title}</h3>
-                  <p>{recipe.description}</p>
-
-                  <div className="recipe-card-footer">
-                    <span>{recipe.author || user.nombre}</span>
-                    <a href="#usuario-view">Ver detalle</a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          recipes.map((receta) => (
+            <RecipeCard
+              key={receta.id}
+              onClick={() =>
+                navigate(`/usuarios/${receta.usuario_id || ownerId}/recetas/${receta.id}`)
+              }
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  navigate(`/usuarios/${receta.usuario_id || ownerId}/recetas/${receta.id}`);
+                }
+              }}
+            >
+              <RecipeImageWrap>
+                <RecipeImage
+                  src={
+                    receta.imagen_url
+                      ? assetUrl(receta.imagen_url)
+                      : "https://via.placeholder.com/220x150?text=Sin+Imagen"
+                  }
+                  alt={receta.titulo}
+                />
+                <ViewButton
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    navigate(`/usuarios/${receta.usuario_id || ownerId}/recetas/${receta.id}`);
+                  }}
+                >
+                  Ver receta
+                </ViewButton>
+              </RecipeImageWrap>
+              <RecipeInfo>
+                <RecipeTitle>{receta.titulo}</RecipeTitle>
+                <RecipeMeta>⏱ {receta.tiempo_preparacion} min</RecipeMeta>
+              </RecipeInfo>
+            </RecipeCard>
+          ))
         ) : (
-          <div className="empty-state">
-            <h3>Aún no tienes recetas visibles</h3>
-            <p>Cuando el backend devuelva datos, aparecerán aquí con imagen, categoría y tiempo de preparación.</p>
-          </div>
+          <p style={{ textAlign: "center" }}>
+            {categoryName
+              ? "No hay recetas en esta categoría para este usuario 🍳"
+              : "Aún no has publicado recetas 🍳"}
+          </p>
         )}
-      </section>
-    </div>
+      </RecipesSection>
+
+      <Footer />
+    </Container>
   );
 }
-
 export default UsuarioView;
