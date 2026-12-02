@@ -179,7 +179,7 @@ function RecipeDetail() {
   }, [usuario_id, receta_id]);
 
   const handleDelete = async () => {
-    const result = await deleteRecipe(usuario_id, receta_id); //  también usa ambos
+    const result = await deleteRecipe(receta_id);
     setShowDeleteModal(false);
     if (result.success) {
       navigate(`/usuarios/${usuario_id}/recetas`);

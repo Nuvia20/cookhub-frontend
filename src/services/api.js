@@ -185,15 +185,18 @@ export async function updateRecipe(usuarioId, recetaId, formData) {
 }
 
 // Eliminar receta
-export async function deleteRecipe(id) {
-  const res = await fetch(`${RECIPES_API_URL}/${id}`, {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("token")}`,
-    },
-  });
-  return res.json();
-}
+export const deleteRecipe = async (recipeId) => {
+  try {
+    return await requestJson(`${RECIPES_API_URL}/${recipeId}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+};
 
 
 export const getUserProfile = async (userId) => {
