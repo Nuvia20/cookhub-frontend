@@ -276,7 +276,7 @@ useEffect(() => {
       if (data.success) {
         setMessageType("success");
         setMessage("Receta creada exitosamente 🎉");
-        navigate(`/perfil/${user.id}`, { replace: true });
+        navigate("/dashboard", { replace: true });
       } else {
         setMessageType("error");
         setMessage(data.error || "Error al crear receta");
