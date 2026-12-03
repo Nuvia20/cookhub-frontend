@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { registerUser } from "../services/api";
 import logo from "../assets/logo.jpeg";
 import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import FeedbackToast from "../components/FeedbackToast";
+import halloweenBg from "../assets/images/halloween-bg.jpg";
+import navidadBg from "../assets/images/Navidad.jpg";
+import defaultBg from "../assets/images/default-bg.jpg";
 
 // 🎨 Estilos
 const Container = styled.div`
@@ -13,7 +16,9 @@ const Container = styled.div`
   justify-content: center;
   min-height: 100vh;
   background-color: #fff6f8;
-  background-image: url("https://www.transparenttextures.com/patterns/light-paper-fibers.png");
+  background-image: ${(props) => props.bgImage};
+  background-size: cover;
+  background-position: center;
   font-family: "Great Vibes", cursive, "Quicksand", sans-serif;
 `;
 
@@ -116,6 +121,18 @@ function Register() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const navigate = useNavigate();
+  const [seasonBackground, setSeasonBackground] = useState("");
+
+  useEffect(() => {
+    const month = new Date().getMonth() + 1;
+    if (month === 10) {
+      setSeasonBackground(`url(${halloweenBg})`);
+    } else if (month === 12) {
+      setSeasonBackground(`url(${navidadBg})`);
+    } else {
+      setSeasonBackground(`url(${defaultBg})`);
+    }
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -136,7 +153,7 @@ function Register() {
   };
 
   return (
-    <Container>
+    <Container bgImage={seasonBackground}>
       <Card>
         <Logo src={logo} alt="Logo CookHub" />
         <Title>Crear cuenta 🍰</Title>

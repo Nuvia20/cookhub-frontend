@@ -6,7 +6,7 @@ import styled from "styled-components";
 import { useUser } from "../context/UserContext";
 import FeedbackToast from "../components/FeedbackToast";
 import halloweenBg from "../assets/images/halloween-bg.jpg";
-import navidadBg from "../assets/images/navidad-bg.jpg";
+import navidadBg from "../assets/images/Navidad.jpg";
 import defaultBg from "../assets/images/default-bg.jpg";
 
 //  Estilos con styled-components
