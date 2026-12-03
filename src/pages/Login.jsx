@@ -1,120 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginUser } from "../services/api";
-import logo from "../assets/logo.jpeg";
-import styled from "styled-components";
 import { useUser } from "../context/UserContext";
 import FeedbackToast from "../components/FeedbackToast";
-import halloweenBg from "../assets/images/halloween-bg.jpg";
-import navidadBg from "../assets/images/Navidad.jpg";
-import defaultBg from "../assets/images/default-bg.jpg";
-
-//  Estilos con styled-components
-const Container = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  background-color: #fff6f8;
-  background-image: ${(props) => props.bgImage};
-  background-size: cover;
-  background-position: center;
-  font-family: "Great Vibes", cursive, "Quicksand", sans-serif;
-`;
-
-
-const Card = styled.div`
-  background-color: #ffeef3;
-  border-radius: 20px;
-  box-shadow: 0 10px 30px rgba(255, 182, 193, 0.4);
-  padding: 60px 50px;
-  width: 500px;
-  text-align: center;
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease;
-  border: 1px solid rgba(255, 182, 193, 0.2);
-
-  &:hover {
-    transform: scale(1.03);
-    box-shadow: 0 12px 35px rgba(255, 182, 193, 0.5);
-  }
-`;
-
-const Logo = styled.img`
-  display: block;
-  margin: 0 auto 30px;
-  width: 250px;
-  border-radius: 10px;
-  border: 2px solid rgba(217, 79, 112, 0.2);
-`;
-
-const Title = styled.h2`
-  color: #d94f70;
-  font-size: 32px;
-  margin-bottom: 25px;
-  font-family: "Great Vibes", cursive;
-  font-weight: 400;
-`;
-
-const Input = styled.input`
-  width: 100%;
-  padding: 14px;
-  margin: 12px 0;
-  border: 1px solid #f8cdd0;
-  border-radius: 12px;
-  background-color: #fff;
-  font-size: 16px;
-  font-family: "Quicksand", sans-serif;
-  transition: border-color 0.3s ease;
-
-  &:focus {
-    outline: none;
-    border-color: #d94f70;
-    box-shadow: 0 0 0 2px rgba(217, 79, 112, 0.2);
-  }
-`;
-
-const Button = styled.button`
-  background-color: #d94f70;
-  color: white;
-  border: none;
-  padding: 14px;
-  border-radius: 12px;
-  cursor: pointer;
-  width: 100%;
-  font-weight: 600;
-  font-size: 16px;
-  margin-top: 15px;
-  font-family: "Quicksand", sans-serif;
-  transition:
-    background-color 0.3s ease,
-    transform 0.1s ease;
-
-  &:hover {
-    background-color: #c43e61;
-    transform: translateY(-2px);
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
-`;
-
-const Link = styled.a`
-  margin-top: 20px;
-  color: #d94f70;
-  font-size: 14px;
-  text-decoration: none;
-  font-family: "Quicksand", sans-serif;
-  transition: color 0.3s ease;
-
-  &:hover {
-    color: #c43e61;
-    text-decoration: underline;
-  }
-`;
+import AuthLayout, {
+  Button,
+  Field,
+  Form,
+  Input,
+  Label,
+} from "../components/AuthLayout";
 
 function Login() {
   const [formData, setFormData] = useState({ email: "", password: "" });
@@ -122,7 +17,6 @@ function Login() {
   const [messageType, setMessageType] = useState("success");
   const navigate = useNavigate();
   const { setUser } = useUser();
-  const [seasonBackground, setSeasonBackground] = useState("");
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -149,50 +43,51 @@ function Login() {
     }
   };
 
-  useEffect(() => {
-  const month = new Date().getMonth() + 1; // enero = 1
-  if (month === 10) {
-    setSeasonBackground(`url(${halloweenBg})`);
-  } else if (month === 12) {
-    setSeasonBackground(`url(${navidadBg})`);
-  } else {
-    setSeasonBackground(`url(${defaultBg})`);
-  }
-}, []);
-
-
-
   return (
-    <Container bgImage={seasonBackground}>
-      <Card>
-        <Logo src={logo} alt="Logo" />
-        <Title>Iniciar sesión </Title>
-        <form onSubmit={handleSubmit}>
+    <AuthLayout
+      eyebrow="Bienvenido de vuelta"
+      title="Iniciar sesión"
+      description="Accede a tu cuenta y sigue descubriendo nuevas ideas para cocinar."
+      footerText="¿No tienes cuenta?"
+      linkText="Regístrate"
+      linkTo="/register"
+    >
+      <Form onSubmit={handleSubmit}>
+        <Field>
+          <Label htmlFor="login-email">Correo electrónico</Label>
           <Input
+            id="login-email"
             type="email"
             name="email"
-            placeholder="Correo electrónico"
+            placeholder="tu@correo.com"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
+            required
           />
+        </Field>
+        <Field>
+          <Label htmlFor="login-password">Contraseña</Label>
           <Input
+            id="login-password"
             type="password"
             name="password"
-            placeholder="Contraseña"
+            placeholder="Ingresa tu contraseña"
+            autoComplete="current-password"
             value={formData.password}
             onChange={handleChange}
+            required
           />
-          <Button type="submit">Entrar</Button>
-        </form>
-        <Link href="/register">¿No tienes cuenta? Regístrate</Link>
-      </Card>
+        </Field>
+        <Button type="submit">Entrar a CookHub</Button>
+      </Form>
       <FeedbackToast
         open={Boolean(message)}
         message={message}
         type={messageType}
         onClose={() => setMessage("")}
       />
-    </Container>
+    </AuthLayout>
   );
 }
 
